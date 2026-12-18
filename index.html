@@ -83,14 +83,21 @@ $('#parentForm').addEventListener('submit',async e=>{
  if(sendingAuthorization)return;
  if(!db){status('O formulário ainda não está conectado. A configuração online precisa ser concluída antes de receber autorizações.');return}
  if(!ink){status('Por favor, faça a assinatura antes de enviar.');return}
+ const studentName=$('#student').value.trim().replace(/\s+/g,' ');
+ const guardianName=$('#guardian').value.trim().replace(/\s+/g,' ');
+ const phoneDigits=$('#phone').value.replace(/\D/g,'');
+ const fullName=/^[\p{L}]+(?:[ '-][\p{L}]+)+$/u;
+ if(!fullName.test(studentName)){status('Informe o nome completo do aluno, com nome e sobrenome.');$('#student').focus();return}
+ if(!fullName.test(guardianName)){status('Informe o nome completo do responsável legal, com nome e sobrenome.');$('#guardian').focus();return}
+ if(!/^\d{10,11}$/.test(phoneDigits)){status('Informe um telefone válido com DDD: 10 ou 11 números, sem letras.');$('#phone').focus();return}
  const submitButton=$('#parentForm button[type="submit"]');
  sendingAuthorization=true;
  submitButton.disabled=true;
  submitButton.textContent='Enviando...';
  try {
-  const payload={student_name:$('#student').value.trim(),classroom:select.value,guardian_name:$('#guardian').value.trim(),phone:$('#phone').value.trim(),consent:true,signature_data:canvas.toDataURL('image/png')};
+  const payload={student_name:studentName,classroom:select.value,guardian_name:guardianName,phone:phoneDigits,consent:true,signature_data:canvas.toDataURL('image/png')};
   const {error}=await db.from('authorizations').insert(payload);
-  if(error){status('Não foi possível enviar. Tente novamente ou avise a secretaria.');return}
+  if(error){console.error('Erro Supabase:',error);status('Não foi possível salvar a autorização. Confira os dados e tente novamente. Se persistir, avise a secretaria.');return}
   $('#parentForm').reset();$('#clearSign').click();status('Autorização enviada. Obrigado!');
  } catch(err) {
   status('Ocorreu um erro no envio. Avise a secretaria antes de tentar novamente.');
