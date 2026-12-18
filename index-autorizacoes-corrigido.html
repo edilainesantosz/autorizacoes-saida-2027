@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autorizações de saída — 2027</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#202938;background:#f3f6fa}*{box-sizing:border-box}
+body{margin:0;padding:22px}.wrap{max-width:1000px;margin:auto}.card{background:white;border:1px solid #dce3eb;border-radius:14px;padding:22px;margin:14px 0;box-shadow:0 2px 10px #15243a0a}
+.logo{width:100%;max-height:190px;object-fit:contain;display:block;margin:0 auto 14px}
+h1{font-size:23px;margin:8px 0}h2{font-size:19px;margin:0 0 12px}.muted{color:#5d6878;font-size:14px;line-height:1.5}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:white}
+button{border:0;border-radius:9px;padding:11px 16px;background:#174e8a;color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#e8eef6;color:#24364d}button.warn{background:#a83232}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.notice{background:#fff7df;border:1px solid #f1d58b;padding:12px;border-radius:9px;line-height:1.45}
+.check{display:flex;gap:10px;align-items:flex-start;margin:16px 0}.check input{width:auto;margin-top:4px}
+canvas{width:100%;height:160px;border:1px dashed #9aa9ba;border-radius:8px;touch-action:none;background:white}
+.hidden{display:none!important}.status{padding:10px;background:#e9f6ec;border-radius:8px;margin-top:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{background:#e8eef6;color:#24364d}.tabs button.active{background:#174e8a;color:white}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:10px;border-bottom:1px solid #e1e7ef;text-align:left;vertical-align:top}
+.small{font-size:12px;color:#637083}.turmas{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.turmas button{background:#e8eef6;color:#24364d}.turmas button.active{background:#174e8a;color:white}
+.doc{max-width:800px;margin:20px auto;background:white;padding:28px;color:#111}.doc img{width:100%;max-height:150px;object-fit:contain}.doc h2{text-align:center;margin:18px 0}.signature{max-width:300px;max-height:110px;object-fit:contain;border-bottom:1px solid #222}
+@media print{body{background:white;padding:0}.no-print{display:none!important}.doc{box-shadow:none;border:0;margin:0;max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section class="card" id="parentView">
+<img class="logo" src="assets/logo-escola.jpeg" alt="Escola Municipal Vereador Jorge Faneco">
+<h1>Autorização de saída — 2027</h1>
+<p class="muted">Formulário destinado ao responsável legal do aluno.</p>
+<div class="notice"><b>Atenção:</b> selecione a turma que o aluno frequentará em <b>2027</b>, e não a turma em que está matriculado em 2026.</div>
+<form id="parentForm">
+<label for="student">Nome completo do aluno</label><input id="student" maxlength="160" required>
+<label for="classroom">Qual será a turma do aluno em 2027?</label>
+<select id="classroom" required><option value="">Selecione a turma de 2027</option></select>
+<label for="guardian">Nome completo do responsável legal</label><input id="guardian" maxlength="160" required>
+<label for="phone">Telefone do responsável</label><input id="phone" type="tel" maxlength="30" required>
+<div class="check"><input id="consent" type="checkbox" required><span>Declaro que sou responsável legal pelo aluno informado e <b>autorizo sua saída desacompanhada da escola às 16h15</b>, ao término das aulas.</span></div>
+<label>Assinatura do responsável (assine com o dedo ou mouse)</label><canvas id="sign" aria-label="Área para assinatura"></canvas>
+<div class="row" style="margin-top:8px"><button type="button" class="secondary" id="clearSign">Limpar assinatura</button><button type="submit">Enviar autorização</button></div>
+<p class="small">O envio só será concluído quando o sistema estiver conectado ao banco de dados da escola.</p>
+<div id="parentStatus" class="status hidden" role="status"></div>
+</form>
+</section>
+
+<section class="card hidden" id="adminView">
+<div class="row no-print"><div><h1>Painel da secretaria</h1><p class="muted">Acesso restrito a usuários autorizados.</p></div><button id="logout" class="secondary">Sair</button></div>
+<div id="loginBox" class="no-print">
+<h2>Entrar</h2><label>E-mail da secretaria</label><input id="email" type="email" autocomplete="username">
+<label>Senha</label><input id="password" type="password" autocomplete="current-password">
+<button id="login" style="margin-top:14px">Entrar no painel</button><p id="loginStatus" class="small"></p>
+</div>
+<div id="dashboard" class="hidden">
+<div class="turmas" id="classFilters"></div>
+<div class="row no-print"><input id="search" placeholder="Pesquisar aluno ou responsável"><button id="printList">Imprimir lista</button><button id="refresh" class="secondary">Atualizar</button></div>
+<p id="count" class="muted"></p><div id="records"></div>
+</div>
+</section>
+</div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const SUPABASE_URL = 'https://sguhfjohmarjumyssitz.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Bfi8MmRqb66mVNa9SipXhw_L84MPuVi';
+const configured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('COLE_AQUI') && !SUPABASE_ANON_KEY.includes('COLE_AQUI');
+const db = configured ? createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
+const classes=['1A','1B','2A','2B','3A','3B','4A','4B','5A','5B','Classe Especial A','Classe Especial B'];
+const select=document.querySelector('#classroom'); classes.forEach(c=>{let o=document.createElement('option');o.value=c;o.textContent=c;select.append(o)});
+const $=s=>document.querySelector(s);
+const canvas=$('#sign'),ctx=canvas.getContext('2d');let ink=false,drawing=false;
+function sizeCanvas(){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;canvas.width=r.width*d;canvas.height=160*d;ctx.setTransform(d,0,0,d,0,0);ctx.lineWidth=2.2;ctx.lineCap='round';ctx.strokeStyle='#172033'}
+sizeCanvas();window.addEventListener('resize',sizeCanvas);
+function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{drawing=true;ink=true;canvas.setPointerCapture(e.pointerId);let p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y)});
+canvas.addEventListener('pointermove',e=>{if(!drawing)return;let p=pos(e);ctx.lineTo(p.x,p.y);ctx.stroke()});
+['pointerup','pointercancel'].forEach(n=>canvas.addEventListener(n,()=>drawing=false));
+$('#clearSign').onclick=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ink=false};
+function status(msg){$('#parentStatus').textContent=msg;$('#parentStatus').classList.remove('hidden')}
+let sendingAuthorization = false;
+$('#parentForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(sendingAuthorization)return;
+ if(!db){status('O formulário ainda não está conectado. A configuração online precisa ser concluída antes de receber autorizações.');return}
+ if(!ink){status('Por favor, faça a assinatura antes de enviar.');return}
+ const submitButton=$('#parentForm button[type="submit"]');
+ sendingAuthorization=true;
+ submitButton.disabled=true;
+ submitButton.textContent='Enviando...';
+ try {
+  const payload={student_name:$('#student').value.trim(),classroom:select.value,guardian_name:$('#guardian').value.trim(),phone:$('#phone').value.trim(),consent:true,signature_data:canvas.toDataURL('image/png')};
+  const {error}=await db.from('authorizations').insert(payload);
+  if(error){status('Não foi possível enviar. Tente novamente ou avise a secretaria.');return}
+  $('#parentForm').reset();$('#clearSign').click();status('Autorização enviada. Obrigado!');
+ } catch(err) {
+  status('Ocorreu um erro no envio. Avise a secretaria antes de tentar novamente.');
+ } finally {
+  sendingAuthorization=false;
+  submitButton.disabled=false;
+  submitButton.textContent='Enviar autorização';
+ }
+});
+function setAdmin(){ $('#parentView').classList.add('hidden');$('#adminView').classList.remove('hidden'); }
+if(location.hash==='#secretaria')setAdmin();
+const filter=$('#classFilters');let activeClass=classes[0],rows=[];
+classes.forEach(c=>{let b=document.createElement('button');b.textContent=c;b.onclick=()=>{activeClass=c;filter.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));render()};filter.append(b)});
+async function load(){if(!db)return;const {data:userData}=await db.auth.getUser();if(!userData?.user || userData.user.app_metadata?.role!=='secretaria'){await db.auth.signOut();$('#dashboard').classList.add('hidden');$('#loginBox').classList.remove('hidden');$('#loginStatus').textContent='Esta conta não tem permissão para acessar o painel.';return}const {data,error}=await db.from('authorizations').select('*').order('created_at',{ascending:false});if(error){$('#records').textContent='Erro ao carregar os registros.';return}rows=data||[];render()}
+function render(){const q=$('#search').value.toLowerCase();const list=rows.filter(r=>r.classroom===activeClass&&(`${r.student_name} ${r.guardian_name}`).toLowerCase().includes(q));$('#count').textContent=`${activeClass}: ${list.length} autorização(ões)`;const box=$('#records');box.innerHTML='';if(!list.length){box.textContent='Nenhuma autorização encontrada nesta turma.';return}
+ const t=document.createElement('table');t.innerHTML='<thead><tr><th>Aluno</th><th>Responsável</th><th>Telefone</th><th>Registro</th><th></th></tr></thead>';const body=document.createElement('tbody');
+ list.forEach(r=>{const tr=document.createElement('tr');const date=new Date(r.created_at).toLocaleString('pt-BR');tr.innerHTML=`<td>${esc(r.student_name)}</td><td>${esc(r.guardian_name)}</td><td>${esc(r.phone)}</td><td>${date}</td><td><button data-id="${r.id}">Imprimir</button></td>`;tr.querySelector('button').onclick=()=>printOne(r);body.append(tr)});t.append(body);box.append(t)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function printOne(r){const w=window.open('','_blank');if(!w)return;w.document.write(`<html><head><title>Autorização</title><style>body{font:16px Arial;padding:30px;color:#111}.logo{width:100%;max-height:150px;object-fit:contain}.sig{max-width:280px;max-height:100px;border-bottom:1px solid #111}p{line-height:1.6}</style></head><body><img class="logo" src="assets/logo-escola.jpeg"><h2 style="text-align:center">AUTORIZAÇÃO DE SAÍDA — 2027</h2><p>Eu, <b>${esc(r.guardian_name)}</b>, responsável legal pelo(a) aluno(a) <b>${esc(r.student_name)}</b>, da turma <b>${esc(r.classroom)}</b>, autorizo sua saída desacompanhada da escola às <b>16h15</b>, ao término das aulas.</p><p>Telefone: ${esc(r.phone)}</p><p>Assinatura do responsável:</p><img class="sig" src="${r.signature_data}"><p>Registro eletrônico: ${new Date(r.created_at).toLocaleString('pt-BR')}</p></body></html>`);w.document.close();w.onload=()=>w.print()}
+$('#login').onclick=async()=>{if(!db){$('#loginStatus').textContent='Configure primeiro a conexão com o Supabase.';return}const {data,error}=await db.auth.signInWithPassword({email:$('#email').value,password:$('#password').value});if(error){$('#loginStatus').textContent='E-mail ou senha não conferem.';return}if(data.user?.app_metadata?.role!=='secretaria'){await db.auth.signOut();$('#loginStatus').textContent='Esta conta não tem permissão para acessar o painel.';return}$('#loginStatus').textContent='';$('#loginBox').classList.add('hidden');$('#dashboard').classList.remove('hidden');load()};
+$('#logout').onclick=async()=>{if(db)await db.auth.signOut();$('#dashboard').classList.add('hidden');$('#loginBox').classList.remove('hidden')};
+$('#search').oninput=render;$('#refresh').onclick=load;$('#printList').onclick=()=>window.print();
+</script>
+</body></html>
