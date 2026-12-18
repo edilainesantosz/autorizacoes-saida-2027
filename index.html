@@ -87,8 +87,9 @@ $('#parentForm').addEventListener('submit',async e=>{
  const guardianName=$('#guardian').value.trim().replace(/\s+/g,' ');
  const phoneDigits=$('#phone').value.replace(/\D/g,'');
  const fullName=/^[\p{L}]+(?:[ '-][\p{L}]+)+$/u;
- if(!fullName.test(studentName)){status('Informe o nome completo do aluno, com nome e sobrenome.');$('#student').focus();return}
- if(!fullName.test(guardianName)){status('Informe o nome completo do responsável legal, com nome e sobrenome.');$('#guardian').focus();return}
+const repeatedLetters=/(.)\1\1/iu;
+if(!fullName.test(studentName)||repeatedLetters.test(studentName)){status('Informe o nome completo do aluno, sem três letras iguais seguidas.');$('#student').focus();return}
+if(!fullName.test(guardianName)||repeatedLetters.test(guardianName)){status('Informe o nome completo do responsável, sem três letras iguais seguidas.');$('#guardian').focus();return}
  if(!/^\d{10,11}$/.test(phoneDigits)){status('Informe um telefone válido com DDD: 10 ou 11 números, sem letras.');$('#phone').focus();return}
  const submitButton=$('#parentForm button[type="submit"]');
  sendingAuthorization=true;
